@@ -49,7 +49,7 @@ def retrieve_native_static_libs_from_output(output):
             libs = [removeprefix_fallback(lib, "-l") for lib in libs] # msys2
             print(
                 " ".join(
-                    set(
+                    dict.fromkeys(
                         libs
                     )
                 )
