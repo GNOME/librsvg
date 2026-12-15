@@ -29,15 +29,16 @@ pub struct FeMergeNode {
 }
 
 /// Resolved `feMerge` primitive for rendering.
+#[derive(Default)]
 pub struct Merge {
     pub merge_nodes: Vec<MergeNode>,
+    pub color_interpolation_filters: ColorInterpolationFilters,
 }
 
 /// Resolved `feMergeNode` for rendering.
 #[derive(Debug, Default, PartialEq)]
 pub struct MergeNode {
     pub in1: Input,
-    pub color_interpolation_filters: ColorInterpolationFilters,
 }
 
 impl Default for FeMerge {
@@ -69,11 +70,12 @@ impl ElementTrait for FeMergeNode {
 impl MergeNode {
     fn render(
         &self,
+        color_interpolation_filters: ColorInterpolationFilters,
         ctx: &FilterContext,
         bounds: IRect,
         output_surface: Option<SharedImageSurface>,
     ) -> Result<SharedImageSurface, FilterError> {
-        let input = ctx.get_input(&self.in1, self.color_interpolation_filters)?;
+        let input = ctx.get_input(&self.in1, color_interpolation_filters)?;
 
         if output_surface.is_none() {
             return Ok(input.surface().clone());
@@ -95,7 +97,7 @@ impl Merge {
         // Compute the filter bounds, taking each feMergeNode's input into account.
         let mut bounds_builder = bounds_builder;
         for merge_node in &self.merge_nodes {
-            let input = ctx.get_input(&merge_node.in1, merge_node.color_interpolation_filters)?;
+            let input = ctx.get_input(&merge_node.in1, self.color_interpolation_filters)?;
             bounds_builder = bounds_builder.add_input(&input);
         }
 
@@ -104,7 +106,14 @@ impl Merge {
         // Now merge them all.
         let mut output_surface = None;
         for merge_node in &self.merge_nodes {
-            output_surface = merge_node.render(ctx, bounds, output_surface).ok();
+            output_surface = merge_node
+                .render(
+                    self.color_interpolation_filters,
+                    ctx,
+                    bounds,
+                    output_surface,
+                )
+                .ok();
         }
 
         let surface = match output_surface {
@@ -133,10 +142,16 @@ impl FilterEffect for FeMerge {
         _acquired_nodes: &mut AcquiredNodes<'_>,
         node: &Node,
     ) -> Result<Vec<ResolvedPrimitive>, FilterResolveError> {
+        let cascaded = CascadedValues::new_from_node(node);
+        let values = cascaded.get();
+
+        let color_interpolation_filters = values.color_interpolation_filters();
+
         Ok(vec![ResolvedPrimitive {
             primitive: self.base.clone(),
             params: PrimitiveParams::Merge(Merge {
                 merge_nodes: resolve_merge_nodes(node)?,
+                color_interpolation_filters,
             }),
         }])
     }
@@ -147,13 +162,9 @@ fn resolve_merge_nodes(node: &Node) -> Result<Vec<MergeNode>, FilterResolveError
     let mut merge_nodes = Vec::new();
 
     for child in node.children().filter(|c| c.is_element()) {
-        let cascaded = CascadedValues::new_from_node(&child);
-        let values = cascaded.get();
-
         if let ElementData::FeMergeNode(merge_node) = &*child.borrow_element_data() {
             merge_nodes.push(MergeNode {
                 in1: merge_node.in1.clone(),
-                color_interpolation_filters: values.color_interpolation_filters(),
             });
         }
     }
@@ -174,9 +185,12 @@ mod tests {
             br#"<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg">
   <filter id="filter">
-    <feMerge id="merge">
+    <feMerge id="merge1" color-interpolation-filters="sRGB">
       <feMergeNode in="SourceGraphic"/>
-      <feMergeNode in="SourceAlpha" color-interpolation-filters="sRGB"/>
+      <feMergeNode in="SourceAlpha"/>
+    </feMerge>
+
+    <feMerge id="merge2"> <!-- just test that we default to the right value for color-interpolation-filters -->
     </feMerge>
   </filter>
 </svg>
@@ -184,7 +198,9 @@ mod tests {
         );
         let mut acquired_nodes = AcquiredNodes::new(&document, None::<gio::Cancellable>);
 
-        let node = document.lookup_internal_node("merge").unwrap();
+        // Node "merge1", test both the feMergeNode children and color-interpolation-filters
+
+        let node = document.lookup_internal_node("merge1").unwrap();
         let merge = borrow_element_as!(node, FeMerge);
         let resolved = merge.resolve(&mut acquired_nodes, &node).unwrap();
         let ResolvedPrimitive { params, .. } = resolved.first().unwrap();
@@ -197,13 +213,30 @@ mod tests {
             vec![
                 MergeNode {
                     in1: Input::SourceGraphic,
-                    color_interpolation_filters: Default::default(),
                 },
                 MergeNode {
                     in1: Input::SourceAlpha,
-                    color_interpolation_filters: ColorInterpolationFilters::Srgb,
                 },
             ]
+        );
+        assert_eq!(
+            params.color_interpolation_filters,
+            ColorInterpolationFilters::Srgb
+        );
+
+        // Node "merge2", just test color-interpolation-filters
+
+        let node = document.lookup_internal_node("merge2").unwrap();
+        let merge = borrow_element_as!(node, FeMerge);
+        let resolved = merge.resolve(&mut acquired_nodes, &node).unwrap();
+        let ResolvedPrimitive { params, .. } = resolved.first().unwrap();
+        let params = match params {
+            PrimitiveParams::Merge(m) => m,
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            params.color_interpolation_filters,
+            ColorInterpolationFilters::LinearRgb
         );
     }
 }

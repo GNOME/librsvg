@@ -422,9 +422,9 @@ pub fn drop_shadow_primitives(
                 MergeNode::default(),
                 MergeNode {
                     in1: Input::SourceGraphic,
-                    ..MergeNode::default()
                 },
             ],
+            ..Merge::default()
         }),
     };
 
