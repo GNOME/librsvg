@@ -29,6 +29,13 @@ ignore = [
     #{ id = "RUSTSEC-0000-0000", reason = "you can specify a reason the advisory is ignored" },
     #"a-crate-that-is-yanked@0.1.1", # you can also ignore yanked crate versions if you wish
     #{ crate = "a-crate-that-is-yanked@0.1.1", reason = "you can specify why you are ignoring the yanked crate" },
+
+    {
+        id = "RUSTSEC-2026-0543",
+        reason = """chrono is unmaintained, but lopdf depends on it.
+                    See https://gitlab.gnome.org/GNOME/librsvg/-/work_items/1255
+                    for the intention to replace it with jiff once lopdf makes that possible."""
+    }
 ]
 
 # This section is considered when running `cargo deny check licenses`
