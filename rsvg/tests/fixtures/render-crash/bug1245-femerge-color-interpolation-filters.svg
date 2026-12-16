@@ -1,0 +1,14 @@
+<svg>
+  <!-- color-interpolation-filters should only apply to the outer feMerge filter
+       primitive, not to each individual feMergeNode child of it.  There is an assertion
+       that surfaces of different types (or color spaces) cannot be combined, and this
+       file, produced from a fuzzer, triggered that assertion.
+  -->
+ <filter id="filter1" filterUnits="userSpaceOnUse">
+  <feMerge color-interpolation-filters="sRGB">
+   <feMergeNode/>
+   <feMergeNode color-interpolation-filters="linearRGB"/>
+  </feMerge>
+ </filter>
+ <g filter="url(#filter1)"></g>
+</svg>
