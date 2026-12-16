@@ -458,6 +458,19 @@ distcheck:
       - _build/meson-dist/librsvg-*.tar.xz.sha256sum
     expire_in: 1 week
 
+cargo publish dry-run:
+  stage: acceptance test
+  extends:
+    - '.container.opensuse@x86_64.stable'
+    - '.fdo.distribution-image@opensuse'
+    - '.cache'
+  needs:
+    - job: check
+      artifacts: false
+  script:
+    - source ./ci/setup-dependencies-env.sh
+    - cargo publish -p librsvg --dry-run
+
 reference:
   stage: docs
   needs:
