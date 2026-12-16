@@ -20,7 +20,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! librsvg = "2.63.4"
+//! librsvg = "2.63.5"
 //! cairo-rs = "0.22.0"
 //! gio = "0.22.0"   # only if you need streams
 //! ```
