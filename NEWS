@@ -1,7 +1,25 @@
+Version 2.63.5
+==============
+
+librsvg crate version 2.63.5
+
+librsvg-rebind crate version 0.3.0
+
+- #1245 - Fix panic in the handling of color-interpolation-filters in
+  the feMerge filter primitive.
+
+- CSS cascading optimizations that resulted from fuzz testing.
+
+- Fix reproducible builds due to the ordering of static libraries
+  (Leo Ashby, Jeremy Bicha).
+
+- Update the url crate to 2.5.9 for RUSTSEC-2026-0592.
+
+
 Version 2.63.4
 ==============
 
-librsvg crate version 2.63.3
+librsvg crate version 2.63.4
 
 librsvg-rebind crate version 0.3.0
 
